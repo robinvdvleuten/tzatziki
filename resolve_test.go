@@ -104,16 +104,15 @@ func TestResolverKeepsErrors(t *testing.T) {
 	r := NewResolver(cal)
 
 	var wg sync.WaitGroup
-	for range 8 {
-		wg.Go(func() {
-			if _, err := r.Location("Hostile"); !errors.Is(err, ErrRuleTooExpensive) {
-				t.Errorf("err = %v, want ErrRuleTooExpensive", err)
-			}
-		})
+	errs := make([]error, 8)
+	for i := range errs {
+		wg.Go(func() { _, errs[i] = r.Location("Hostile") })
 	}
 	wg.Wait()
-	if len(r.resolved) != 1 {
-		t.Errorf("resolved = %v", r.resolved)
+	for _, err := range errs {
+		if err != errs[0] || !errors.Is(err, ErrRuleTooExpensive) { //nolint:errorlint // The same value shows the rule was expanded once.
+			t.Fatalf("errs = %v, want one kept ErrRuleTooExpensive", errs)
+		}
 	}
 }
 

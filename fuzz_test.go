@@ -57,8 +57,8 @@ func FuzzFromLocation(f *testing.F) {
 	f.Add("America/St_Johns", 1950, uint8(1))
 
 	f.Fuzz(func(t *testing.T, name string, year int, years uint8) {
-		loc := namedLocation(name)
-		if loc == nil || year < 1900 || year > 2090 || years == 0 || years > 20 {
+		loc, err := LoadLocation(name)
+		if err != nil || year < 1900 || year > 2090 || years == 0 || years > 20 {
 			return
 		}
 		from := time.Date(year, 1, 1, 0, 0, 0, 0, loc)
