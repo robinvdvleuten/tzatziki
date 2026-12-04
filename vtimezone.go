@@ -8,9 +8,9 @@ import (
 	"github.com/emersion/go-ical"
 )
 
-// maxTimezoneSteps stops the walk if a zone were ever to loop. A zone takes
+// maxWalkSteps stops the walk if a zone were ever to loop. A zone takes
 // about three steps a year, so this covers thousands of years.
-const maxTimezoneSteps = 10000
+const maxWalkSteps = 10000
 
 type zoneState struct {
 	name   string
@@ -46,7 +46,7 @@ func FromLocation(loc *time.Location, from, until time.Time) (*ical.Component, e
 	previous := stateAt(first)
 	vtz.Children = append(vtz.Children, observance(first, previous, previous))
 	at := first
-	for range maxTimezoneSteps {
+	for range maxWalkSteps {
 		_, next := at.ZoneBounds()
 		if !next.IsZero() && !next.After(at) {
 			// Past the last year in the zone's data, Go answers from a rule, and on the
