@@ -195,11 +195,18 @@ func TestToLocationRefusesBadDefinitions(t *testing.T) {
 }
 
 func TestToLocationRefusesRuleThatRepeatsTooOften(t *testing.T) {
-	monthly := []string{"BEGIN:STANDARD", "DTSTART:19000101T000000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "RRULE:FREQ=MONTHLY", "END:STANDARD"}
+	rule := func(rrule string) []string {
+		return []string{"BEGIN:STANDARD", "DTSTART:19000101T000000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "RRULE:" + rrule, "END:STANDARD"}
+	}
+	monthly := rule("FREQ=YEARLY;BYMONTH=1,2,3,4,5,6,7,8,9,10,11,12")
 	tests := map[string][]string{
-		"one rule every second": {"BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "RRULE:FREQ=SECONDLY", "END:STANDARD"},
+		"one rule every second":     rule("FREQ=SECONDLY"),
+		"one yearly rule every day": rule("FREQ=YEARLY;BYMONTH=1,2,3,4,5,6,7,8,9,10,11,12;BYMONTHDAY=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28"),
 		// Each rule is under the limit, but together they are over it.
-		"three monthly rules": slices.Concat(monthly, monthly, monthly),
+		"three rules for every month": slices.Concat(monthly, monthly, monthly),
+		// Each makes rrule-go search to the year 9999 without finding a change.
+		"50 rules that never match": slices.Concat(slices.Repeat([][]string{rule("FREQ=MINUTELY;BYMONTH=2;BYMONTHDAY=30")}, 50)...),
+		"101 rules":                 slices.Concat(slices.Repeat([][]string{rule("FREQ=YEARLY;COUNT=1")}, 101)...),
 	}
 	for name, observances := range tests {
 		t.Run(name, func(t *testing.T) {

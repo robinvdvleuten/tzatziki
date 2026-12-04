@@ -18,6 +18,11 @@ import (
 // steps once moved to 1900.
 const maxTransitions = 5000
 
+// maxRules bounds how many observances may repeat by RRULE. A yearly rule that
+// never matches, such as every 30 February, makes rrule-go search up to the
+// year 9999, which takes about 15 ms. Real zones need a handful of rules.
+const maxRules = 100
+
 // A rule in a definition is expanded over these years only. Before and after,
 // the nearest offset holds.
 var (
@@ -25,9 +30,10 @@ var (
 	zoneRulesEnd   = time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
 )
 
-// ErrRuleTooExpensive means a definition's rules repeat too often to expand,
-// such as every second.
-var ErrRuleTooExpensive = errors.New("time zone rule repeats too often to expand")
+// ErrRuleTooExpensive means a definition's rules cost too much to expand: a
+// rule repeats more often than once a year, the definition has more than 100
+// rules, or they expand to more than a few thousand changes.
+var ErrRuleTooExpensive = errors.New("time zone rules too expensive to expand")
 
 type zoneTransition struct {
 	at     time.Time
@@ -40,10 +46,12 @@ type zoneTransition struct {
 // their wall clock across clock changes just like in a named zone. Its name is
 // empty, because a definition has no IANA name.
 //
-// Observances may repeat by RRULE and RDATE. A rule is followed from 1900 to
-// 2100, so one that starts in 1601, as Outlook writes them, works. A definition
-// that expands to more than a few thousand changes fails with
-// [ErrRuleTooExpensive].
+// Observances may repeat by RDATE, and by a yearly RRULE, the only kind
+// Outlook, libical and tzurl write. A rule is followed from 1900 to 2100, so
+// one that starts in 1601, as Outlook writes them, works. A definition fails
+// with [ErrRuleTooExpensive] if a rule repeats more often than yearly, if it
+// has more than 100 rules, or if it expands to more than a few thousand
+// changes.
 func ToLocation(component *ical.Component) (*time.Location, error) {
 	if component == nil || component.Name != ical.CompTimezone {
 		return nil, errors.New("tzatziki: not a VTIMEZONE")
@@ -61,9 +69,15 @@ func ToLocation(component *ical.Component) (*time.Location, error) {
 
 func location(component *ical.Component) (*time.Location, error) {
 	var transitions []zoneTransition
+	rules := 0
 	for _, child := range component.Children {
 		if child.Name != ical.CompTimezoneStandard && child.Name != ical.CompTimezoneDaylight {
 			continue
+		}
+		if child.Props.Get(ical.PropRecurrenceRule) != nil {
+			if rules++; rules > maxRules {
+				return nil, ErrRuleTooExpensive
+			}
 		}
 		from, err := utcOffset(child, ical.PropTimezoneOffsetFrom)
 		if err != nil {
@@ -146,11 +160,16 @@ func ruleOnsets(value string, start time.Time, from int) (onsets []time.Time, er
 	if err != nil {
 		return nil, fmt.Errorf("read definition's RRULE: %w", err)
 	}
+	// rrule-go looks for a rule's next instance one period at a time up to the
+	// year 9999, so a rule that never matches costs seconds when it is minutely.
+	if option.Freq != rrule.YEARLY {
+		return nil, ErrRuleTooExpensive
+	}
 	// rrule-go stops without a word once a rule has run for 292 years, and Outlook
-	// starts its rules in 1601. A yearly rule without COUNT gives the same
-	// transitions from a start moved on by whole intervals.
+	// starts its rules in 1601. A rule without COUNT gives the same transitions
+	// from a start moved on by whole intervals.
 	option.Dtstart = start
-	if start.Before(zoneRulesStart) && option.Freq == rrule.YEARLY && option.Count == 0 {
+	if start.Before(zoneRulesStart) && option.Count == 0 {
 		interval := max(option.Interval, 1)
 		option.Dtstart = start.AddDate((zoneRulesStart.Year()-start.Year())/interval*interval, 0, 0)
 	}

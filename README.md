@@ -7,7 +7,7 @@ tzatziki converts between Go's `time.Location` and the `VTIMEZONE` components of
 - **Real zones from definitions.** A `VTIMEZONE` becomes a `time.Location` with all its transitions, so date arithmetic in it works like in a named zone.
 - **Outlook's zones.** Rules that start in 1601, as Outlook writes them, are read correctly, and its Windows names such as "W. Europe Standard Time" are mapped through CLDR's table of 142 names.
 - **Names first.** A TZID is resolved as a Windows name, then an IANA name (with or without a libical prefix), then the calendar's own definition. A name wins because the sender's definition may be out of date. An unknown zone is an error, never a guess.
-- **Safe on hostile input.** Rule expansion has a step limit, a rule that repeats every second fails fast, and the reader is fuzzed.
+- **Safe on hostile input.** Only yearly rules are read, their number and expansion are limited, and the reader is fuzzed.
 - **Two dependencies.** [go-ical](https://github.com/emersion/go-ical) and [rrule-go](https://github.com/teambition/rrule-go).
 
 ```go
@@ -55,8 +55,8 @@ IANA names are loaded with `time.LoadLocation`. If your program may run without 
 
 ## Limits
 
-- **Rules in definitions** are followed from 1900 to 2100. Before and after, the nearest offset holds.
-- **A definition** may expand to at most 5000 clock changes and 256 different offsets.
+- **Rules in definitions** must be yearly, as Outlook, libical and tzurl write them. They are followed from 1900 to 2100. Before and after, the nearest offset holds.
+- **A definition** may hold at most 100 rules, and expand to at most 5000 clock changes and 256 different offsets.
 - **A written definition** may hold a few thousand clock changes. A longer range is an error.
 
 ---
