@@ -194,17 +194,25 @@ func TestToLocationRefusesBadDefinitions(t *testing.T) {
 }
 
 func TestToLocationRefusesRuleThatRepeatsTooOften(t *testing.T) {
-	component := vtimezone(t,
-		"BEGIN:VTIMEZONE", "TZID:Hostile", "BEGIN:STANDARD", "DTSTART:19700101T000000",
-		"TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "RRULE:FREQ=SECONDLY", "END:STANDARD", "END:VTIMEZONE")
-
-	started := time.Now()
-	_, err := ToLocation(component)
-
-	if !errors.Is(err, ErrRuleTooExpensive) || !strings.Contains(err.Error(), "Hostile") {
-		t.Errorf("err = %v, want ErrRuleTooExpensive naming the zone", err)
+	monthly := []string{"BEGIN:STANDARD", "DTSTART:19000101T000000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "RRULE:FREQ=MONTHLY", "END:STANDARD"}
+	tests := map[string][]string{
+		"one rule every second": {"BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "RRULE:FREQ=SECONDLY", "END:STANDARD"},
+		// Each rule is under the limit, but together they are over it.
+		"three monthly rules": slices.Concat(monthly, monthly, monthly),
 	}
-	if elapsed := time.Since(started); elapsed > 5*time.Second {
-		t.Errorf("took %s", elapsed)
+	for name, observances := range tests {
+		t.Run(name, func(t *testing.T) {
+			component := vtimezone(t, slices.Concat([]string{"BEGIN:VTIMEZONE", "TZID:Hostile"}, observances, []string{"END:VTIMEZONE"})...)
+
+			started := time.Now()
+			_, err := ToLocation(component)
+
+			if !errors.Is(err, ErrRuleTooExpensive) || !strings.Contains(err.Error(), "Hostile") {
+				t.Errorf("err = %v, want ErrRuleTooExpensive naming the zone", err)
+			}
+			if elapsed := time.Since(started); elapsed > 5*time.Second {
+				t.Errorf("took %s", elapsed)
+			}
+		})
 	}
 }

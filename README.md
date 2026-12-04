@@ -56,7 +56,7 @@ IANA names are loaded with `time.LoadLocation`. If your program may run without 
 ## Limits
 
 - **Rules in definitions** are followed from 1900 to 2100. Before and after, the nearest offset holds.
-- **A rule** may take at most 5000 steps per observance, and a definition at most 256 different offsets.
+- **A definition** may expand to at most 5000 clock changes and 256 different offsets.
 - **A written definition** may hold a few thousand clock changes. A longer range is an error.
 
 ---

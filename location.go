@@ -13,10 +13,10 @@ import (
 	"github.com/teambition/rrule-go"
 )
 
-// maxZoneSteps bounds each observance in a VTIMEZONE, which may come from
-// strangers. Outlook starts its rules in 1601, which takes at most 200 yearly
+// maxTransitions bounds what a VTIMEZONE, which may come from strangers,
+// expands to. Outlook starts its rules in 1601, which takes at most 200 yearly
 // steps once moved to 1900.
-const maxZoneSteps = 5000
+const maxTransitions = 5000
 
 // A rule in a definition is expanded over these years only. Before and after,
 // the nearest offset holds.
@@ -25,7 +25,7 @@ var (
 	zoneRulesEnd   = time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
 )
 
-// ErrRuleTooExpensive means an observance's RRULE repeats too often to expand,
+// ErrRuleTooExpensive means a definition's rules repeat too often to expand,
 // such as every second.
 var ErrRuleTooExpensive = errors.New("time zone rule repeats too often to expand")
 
@@ -41,8 +41,9 @@ type zoneTransition struct {
 // empty, because a definition has no IANA name.
 //
 // Observances may repeat by RRULE and RDATE. A rule is followed from 1900 to
-// 2100, so one that starts in 1601, as Outlook writes them, works. A rule that
-// would take more than a few thousand steps fails with [ErrRuleTooExpensive].
+// 2100, so one that starts in 1601, as Outlook writes them, works. A definition
+// that expands to more than a few thousand changes fails with
+// [ErrRuleTooExpensive].
 func ToLocation(component *ical.Component) (*time.Location, error) {
 	if component == nil || component.Name != ical.CompTimezone {
 		return nil, errors.New("tzatziki: not a VTIMEZONE")
@@ -79,6 +80,9 @@ func location(component *ical.Component) (*time.Location, error) {
 		for _, onset := range onsets {
 			at := onset.Add(-time.Duration(from) * time.Second)
 			transitions = append(transitions, zoneTransition{at, from, to, child.Name == ical.CompTimezoneDaylight})
+		}
+		if len(transitions) > maxTransitions {
+			return nil, ErrRuleTooExpensive
 		}
 	}
 	if len(transitions) == 0 {
@@ -162,7 +166,7 @@ func ruleOnsets(value string, start time.Time, from int) (onsets []time.Time, er
 		}
 	}()
 	next := rule.Iterator()
-	for range maxZoneSteps {
+	for range maxTransitions {
 		at, ok := next()
 		if !ok || at.After(zoneRulesEnd) {
 			return onsets, nil
