@@ -29,8 +29,6 @@ var (
 // such as every second.
 var ErrRuleTooExpensive = errors.New("time zone rule repeats too often to expand")
 
-var errRuleUnusable = errors.New("the rule can't be worked out")
-
 type zoneTransition struct {
 	at     time.Time
 	from   int
@@ -122,11 +120,22 @@ func observanceOnsets(component *ical.Component, from int) ([]time.Time, error) 
 		}
 	}
 
-	prop = component.Props.Get(ical.PropRecurrenceRule)
-	if prop == nil {
-		return onsets, nil
+	if prop := component.Props.Get(ical.PropRecurrenceRule); prop != nil {
+		instances, err := ruleOnsets(prop.Value, start, from)
+		if err != nil {
+			return nil, err
+		}
+		onsets = append(onsets, instances...)
 	}
-	option, err := rrule.StrToROptionInLocation(prop.Value, time.UTC)
+	return onsets, nil
+}
+
+// ruleOnsets returns the instances of an observance's RRULE up to 2100. rrule-go
+// panics on some rules it accepted, both when it starts and while it iterates,
+// such as one starting in the year 0 or asking for the 20th Saturday of a
+// month. Rules come from strangers, so a panic becomes an error.
+func ruleOnsets(value string, start time.Time, from int) (onsets []time.Time, err error) {
+	option, err := rrule.StrToROptionInLocation(value, time.UTC)
 	if err != nil {
 		return nil, fmt.Errorf("read definition's RRULE: %w", err)
 	}
@@ -145,40 +154,21 @@ func observanceOnsets(component *ical.Component, from int) ([]time.Time, error) 
 	if err != nil {
 		return nil, fmt.Errorf("read definition's RRULE: %w", err)
 	}
-	next := instances(rule)
-	for step := 0; ; step++ {
-		if step >= maxZoneSteps {
-			return nil, ErrRuleTooExpensive
+
+	defer func() {
+		if recover() != nil {
+			onsets, err = nil, errors.New("read definition's RRULE: the rule can't be worked out")
 		}
-		at, ok, err := next()
-		if err != nil {
-			return nil, fmt.Errorf("read definition's RRULE: %w", err)
-		}
+	}()
+	next := rule.Iterator()
+	for range maxZoneSteps {
+		at, ok := next()
 		if !ok || at.After(zoneRulesEnd) {
 			return onsets, nil
 		}
 		onsets = append(onsets, at)
 	}
-}
-
-// instances returns a function that gives a rule's instances in order. rrule-go
-// panics on some rules it accepted, both when it starts and while it iterates,
-// such as one starting in the year 0 or asking for the 20th Saturday of a
-// month. Rules come from strangers, so a panic becomes an error.
-func instances(rule *rrule.RRule) func() (time.Time, bool, error) {
-	var next rrule.Next
-	return func() (at time.Time, ok bool, err error) {
-		defer func() {
-			if recover() != nil {
-				at, ok, err = time.Time{}, false, errRuleUnusable
-			}
-		}()
-		if next == nil {
-			next = rule.Iterator()
-		}
-		at, ok = next()
-		return at, ok, nil
-	}
+	return nil, ErrRuleTooExpensive
 }
 
 // encodeTZif writes the format time.LoadLocationFromTZData reads (RFC 9636).
