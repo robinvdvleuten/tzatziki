@@ -131,6 +131,37 @@ func TestToLocationOffsetBeforeFirstChange(t *testing.T) {
 	}
 }
 
+func TestToLocationRulesBefore1900(t *testing.T) {
+	component := vtimezone(t,
+		"BEGIN:VTIMEZONE", "TZID:Test/Old",
+		"BEGIN:STANDARD", "DTSTART:18011001T030000", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100",
+		"RRULE:FREQ=YEARLY;BYMONTH=10;BYMONTHDAY=1", "END:STANDARD",
+		// Summer time every other year from 1801, so in odd years.
+		"BEGIN:DAYLIGHT", "DTSTART:18010401T020000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200",
+		"RRULE:FREQ=YEARLY;INTERVAL=2;BYMONTH=4;BYMONTHDAY=1", "END:DAYLIGHT",
+		// Three years at +03:00, all before 1900.
+		"BEGIN:DAYLIGHT", "DTSTART:18500601T020000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0300",
+		"RRULE:FREQ=YEARLY;COUNT=3", "END:DAYLIGHT",
+		"END:VTIMEZONE")
+
+	loc, err := ToLocation(component)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := map[string]float64{
+		"2025-07-01T00:00:00Z": 2,
+		"2026-07-01T00:00:00Z": 1,
+		"1901-07-01T00:00:00Z": 2,
+		"1902-07-01T00:00:00Z": 1,
+		"1851-07-01T00:00:00Z": 3,
+	}
+	for at, want := range tests {
+		if got := offsetAt(loc, at); got != want {
+			t.Errorf("at %s offset = %v, want %v", at, got, want)
+		}
+	}
+}
+
 func TestToLocationRefusesBadDefinitions(t *testing.T) {
 	standard := func(lines ...string) *ical.Component {
 		return vtimezone(t, append(append([]string{"BEGIN:VTIMEZONE", "TZID:Broken", "BEGIN:STANDARD"}, lines...), "END:STANDARD", "END:VTIMEZONE")...)

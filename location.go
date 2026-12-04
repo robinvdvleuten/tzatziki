@@ -140,11 +140,12 @@ func ruleOnsets(value string, start time.Time, from int) (onsets []time.Time, er
 		return nil, fmt.Errorf("read definition's RRULE: %w", err)
 	}
 	// rrule-go stops without a word once a rule has run for 292 years, and Outlook
-	// starts its rules in 1601. The rules repeat yearly, so a later start gives
-	// the same transitions.
+	// starts its rules in 1601. A yearly rule without COUNT gives the same
+	// transitions from a start moved on by whole intervals.
 	option.Dtstart = start
-	if start.Before(zoneRulesStart) {
-		option.Dtstart = time.Date(zoneRulesStart.Year(), start.Month(), start.Day(), start.Hour(), start.Minute(), start.Second(), 0, time.UTC)
+	if start.Before(zoneRulesStart) && option.Freq == rrule.YEARLY && option.Count == 0 {
+		interval := max(option.Interval, 1)
+		option.Dtstart = start.AddDate((zoneRulesStart.Year()-start.Year())/interval*interval, 0, 0)
 	}
 	if !option.Until.IsZero() {
 		// UNTIL is true UTC here, while the onsets are wall clock times.
