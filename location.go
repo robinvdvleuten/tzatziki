@@ -33,6 +33,7 @@ var errRuleUnusable = errors.New("the rule can't be worked out")
 
 type zoneTransition struct {
 	at     time.Time
+	from   int
 	offset int
 	isDST  bool
 }
@@ -61,8 +62,6 @@ func ToLocation(component *ical.Component) (*time.Location, error) {
 
 func location(component *ical.Component) (*time.Location, error) {
 	var transitions []zoneTransition
-	var first time.Time
-	var firstOffset int
 	for _, child := range component.Children {
 		if child.Name != ical.CompTimezoneStandard && child.Name != ical.CompTimezoneDaylight {
 			continue
@@ -81,10 +80,7 @@ func location(component *ical.Component) (*time.Location, error) {
 		}
 		for _, onset := range onsets {
 			at := onset.Add(-time.Duration(from) * time.Second)
-			if first.IsZero() || at.Before(first) {
-				first, firstOffset = at, from
-			}
-			transitions = append(transitions, zoneTransition{at, to, child.Name == ical.CompTimezoneDaylight})
+			transitions = append(transitions, zoneTransition{at, from, to, child.Name == ical.CompTimezoneDaylight})
 		}
 	}
 	if len(transitions) == 0 {
@@ -92,7 +88,7 @@ func location(component *ical.Component) (*time.Location, error) {
 	}
 	slices.SortStableFunc(transitions, func(a, b zoneTransition) int { return a.at.Compare(b.at) })
 
-	data, err := encodeTZif(firstOffset, transitions)
+	data, err := encodeTZif(transitions[0].from, transitions)
 	if err != nil {
 		return nil, err
 	}

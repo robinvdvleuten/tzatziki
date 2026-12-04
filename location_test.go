@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -112,6 +113,20 @@ func TestToLocationRDATEAndUNTIL(t *testing.T) {
 	for at, want := range tests {
 		if got := offsetAt(loc, at); got != want {
 			t.Errorf("at %s offset = %v, want %v", at, got, want)
+		}
+	}
+}
+
+func TestToLocationOffsetBeforeFirstChange(t *testing.T) {
+	earliest := []string{"BEGIN:STANDARD", "DTSTART:00010101T000000", "TZOFFSETFROM:+0000", "TZOFFSETTO:+0100", "END:STANDARD"}
+	later := []string{"BEGIN:DAYLIGHT", "DTSTART:19700101T000000", "TZOFFSETFROM:+0300", "TZOFFSETTO:+0200", "END:DAYLIGHT"}
+	for _, observances := range [][]string{slices.Concat(earliest, later), slices.Concat(later, earliest)} {
+		loc, err := ToLocation(vtimezone(t, slices.Concat([]string{"BEGIN:VTIMEZONE", "TZID:Test/Year1"}, observances, []string{"END:VTIMEZONE"})...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, offset := time.Date(0, 6, 1, 0, 0, 0, 0, time.UTC).In(loc).Zone(); offset != 0 {
+			t.Errorf("offset before the first change = %d, want the earliest change's TZOFFSETFROM", offset)
 		}
 	}
 }
