@@ -27,8 +27,8 @@ func WindowsToIANA(name string) (string, bool) {
 // LoadLocation returns the zone a TZID names, without looking at any
 // definition. It takes a Windows zone name, an IANA name, or an IANA name with
 // a libical prefix, as in "/freeassociation.sourceforge.net/Europe/Paris".
-// "Local" and the empty name are refused, because they would mean the zone of
-// whichever machine runs this, or UTC by accident.
+// "Local", "localtime" and the empty name are refused, because they would mean
+// the zone of whichever machine runs this, or UTC by accident.
 func LoadLocation(tzid string) (*time.Location, error) {
 	if loc := namedLocation(tzid); loc != nil {
 		return loc, nil
@@ -37,22 +37,29 @@ func LoadLocation(tzid string) (*time.Location, error) {
 }
 
 func namedLocation(tzid string) *time.Location {
-	if name, ok := windowsZones[tzid]; ok {
-		tzid = name
+	if name, ok := WindowsToIANA(tzid); ok {
+		return loadIANA(name)
 	}
-	if tzid == "" || tzid == "Local" {
-		return nil
+	if !strings.HasPrefix(tzid, "/") {
+		return loadIANA(tzid)
 	}
-	if strings.HasPrefix(tzid, "/") {
-		parts := strings.Split(strings.TrimPrefix(tzid, "/"), "/")
-		for i := 1; i < len(parts); i++ {
-			if loc, err := time.LoadLocation(strings.Join(parts[i:], "/")); err == nil {
-				return loc
-			}
+	parts := strings.Split(strings.TrimPrefix(tzid, "/"), "/")
+	for i := 1; i < len(parts); i++ {
+		if loc := loadIANA(strings.Join(parts[i:], "/")); loc != nil {
+			return loc
 		}
+	}
+	return nil
+}
+
+// loadIANA refuses names that time.LoadLocation takes as the machine's zone or
+// UTC: "Local", "", and "localtime", which some Linux zone directories link to
+// /etc/localtime.
+func loadIANA(name string) *time.Location {
+	if name == "" || name == "Local" || name == "localtime" {
 		return nil
 	}
-	loc, err := time.LoadLocation(tzid)
+	loc, err := time.LoadLocation(name)
 	if err != nil {
 		return nil
 	}

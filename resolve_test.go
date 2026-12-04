@@ -76,6 +76,9 @@ func TestResolverRefusesUnknownZones(t *testing.T) {
 		{"empty", "", `""`},
 		{"relative path", "../../etc/passwd", "etc/passwd"},
 		{"prefix of nothing known", "/example.org/Mars/Olympus", "Mars/Olympus"},
+		{"prefix of the machine's zone", "/example.org/Local", "/example.org/Local"},
+		{"prefix of nothing", "/example.org/", "/example.org/"},
+		{"Linux link to the machine's zone", "localtime", "localtime"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
