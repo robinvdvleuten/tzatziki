@@ -7,8 +7,9 @@ import (
 	"testing"
 )
 
-// tzid returns the TZID parameter of the first event's DTSTART.
-func tzid(t *testing.T, name string) (*Resolver, string) {
+// fixtureResolver returns a Resolver for a fixture, and the TZID of its first
+// event's DTSTART.
+func fixtureResolver(t *testing.T, name string) (*Resolver, string) {
 	t.Helper()
 	cal := fixture(t, name)
 	for _, event := range cal.Events() {
@@ -31,7 +32,7 @@ func TestResolverFixtures(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.fixture, func(t *testing.T) {
-			r, id := tzid(t, tt.fixture)
+			r, id := fixtureResolver(t, tt.fixture)
 
 			loc, err := r.Location(id)
 			if err != nil {
@@ -48,7 +49,6 @@ func TestResolverFixtures(t *testing.T) {
 }
 
 func TestResolverPrefersNameOverDefinition(t *testing.T) {
-	// The sender's definition says Amsterdam is always at +05:30.
 	cal := readCalendar(t, []byte(strings.Join([]string{
 		"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//tzatziki//test//EN",
 		"BEGIN:VTIMEZONE", "TZID:Europe/Amsterdam", "BEGIN:STANDARD", "DTSTART:19700101T000000",
