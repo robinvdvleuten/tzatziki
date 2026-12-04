@@ -55,6 +55,16 @@ func TestFromLocationWithDaylightTimeAllYear(t *testing.T) {
 	}
 	// 2088 is a leap year.
 	checkTimezoneMatchesGo(t, loc, 2085)
+
+	// A range that ends inside that last day lists no change after its end: one
+	// observance for the start, and the change at 22:00 UTC.
+	component, err := FromLocation(loc, time.Date(2088, 12, 31, 0, 0, 0, 0, time.UTC), time.Date(2088, 12, 31, 22, 30, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(component.Children) != 2 {
+		t.Errorf("observances = %d, want 2", len(component.Children))
+	}
 }
 
 // checkTimezoneMatchesGo builds the VTIMEZONE for loc from year, reads it back,

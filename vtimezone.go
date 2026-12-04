@@ -44,14 +44,11 @@ func FromLocation(loc *time.Location, from, until time.Time) (*ical.Component, e
 	vtz.Props.SetText(ical.PropTimezoneID, loc.String())
 
 	previous := stateAt(first)
-	vtz.Children = append(vtz.Children, observance(first, previous.offset))
+	vtz.Children = append(vtz.Children, observance(first, previous, previous))
 	at := first
 	for range maxTimezoneSteps {
 		_, next := at.ZoneBounds()
-		switch {
-		case next.IsZero() || !next.Before(until):
-			return vtz, nil
-		case !next.After(at):
+		if !next.IsZero() && !next.After(at) {
 			// Past the last year in the zone's data, Go answers from a rule, and on the
 			// last day of a leap year its bound lies before the time asked about.
 			// Moving on an hour gets out of that day, but the clocks can change in
@@ -61,18 +58,17 @@ func FromLocation(loc *time.Location, from, until time.Time) (*ical.Component, e
 				at = later
 				continue
 			}
-			change := firstChange(at, later)
-			vtz.Children = append(vtz.Children, observance(change, previous.offset))
-			previous = stateAt(change)
-			at = change
-		default:
-			// The same rule answers with the end of the year when nothing changes then.
-			if state := stateAt(next); state != previous {
-				vtz.Children = append(vtz.Children, observance(next, previous.offset))
-				previous = state
-			}
-			at = next
+			next = firstChange(at, later)
 		}
+		if next.IsZero() || !next.Before(until) {
+			return vtz, nil
+		}
+		// The same rule answers with the end of the year when nothing changes then.
+		if state := stateAt(next); state != previous {
+			vtz.Children = append(vtz.Children, observance(next, previous, state))
+			previous = state
+		}
+		at = next
 	}
 	return nil, fmt.Errorf("tzatziki: time zone %s has too many clock changes, use a shorter range", loc)
 }
@@ -92,20 +88,19 @@ func firstChange(from, until time.Time) time.Time {
 	return until
 }
 
-// observance describes the zone from the instant at, which must be the start of
-// a period. Its DTSTART is in the offset before it, as RFC 5545 says.
-func observance(at time.Time, offsetFrom int) *ical.Component {
-	name, offsetTo := at.Zone()
+// observance describes the zone from the instant at, where it changes from one
+// state to another. Its DTSTART is in the offset before it, as RFC 5545 says.
+func observance(at time.Time, from, to zoneState) *ical.Component {
 	kind := ical.CompTimezoneStandard
-	if at.IsDST() {
+	if to.dst {
 		kind = ical.CompTimezoneDaylight
 	}
 	component := ical.NewComponent(kind)
 	start := ical.NewProp(ical.PropDateTimeStart)
-	start.Value = at.In(time.FixedZone("", offsetFrom)).Format(localFormat)
+	start.Value = at.In(time.FixedZone("", from.offset)).Format(localFormat)
 	component.Props.Set(start)
-	component.Props.Set(offsetProp(ical.PropTimezoneOffsetFrom, offsetFrom))
-	component.Props.Set(offsetProp(ical.PropTimezoneOffsetTo, offsetTo))
-	component.Props.SetText(ical.PropTimezoneName, name)
+	component.Props.Set(offsetProp(ical.PropTimezoneOffsetFrom, from.offset))
+	component.Props.Set(offsetProp(ical.PropTimezoneOffsetTo, to.offset))
+	component.Props.SetText(ical.PropTimezoneName, to.name)
 	return component
 }
