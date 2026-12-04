@@ -131,7 +131,10 @@ func observanceOnsets(component *ical.Component, from int) ([]time.Time, error) 
 		}
 		onsets = append(onsets, instances...)
 	}
-	return onsets, nil
+	// rrule-go also gives DTSTART as the rule's first instance, and the TZif
+	// format wants each transition once.
+	slices.SortFunc(onsets, time.Time.Compare)
+	return slices.CompactFunc(onsets, time.Time.Equal), nil
 }
 
 // ruleOnsets returns the instances of an observance's RRULE up to 2100. rrule-go
