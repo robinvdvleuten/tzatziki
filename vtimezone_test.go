@@ -144,12 +144,18 @@ func TestFromLocationOffsetWithSeconds(t *testing.T) {
 
 func TestFromLocationRefusesBadArguments(t *testing.T) {
 	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	fixed, err := ToLocation(fixture(t, "vtimezone-fixed").Children[0])
+	if err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		name        string
 		loc         *time.Location
 		from, until time.Time
 	}{
 		{"no location", nil, at, at.AddDate(1, 0, 0)},
+		{"machine's zone", time.Local, at, at.AddDate(1, 0, 0)},
+		{"zone without a name", fixed, at, at.AddDate(1, 0, 0)},
 		{"empty range", time.UTC, at, at},
 		{"range backwards", time.UTC, at, at.AddDate(-1, 0, 0)},
 	}

@@ -58,6 +58,7 @@ IANA names are loaded with `time.LoadLocation`. If your program may run without 
 - **Rules in definitions** must be yearly, as Outlook, libical and tzurl write them. They are followed from 1900 to 2100. Before and after, the nearest offset holds.
 - **A definition** may hold at most 100 rules, and expand to at most 5000 clock changes and 256 different offsets.
 - **A written definition** may hold a few thousand clock changes. A longer range is an error.
+- **A written zone** needs a name a TZID can carry. `time.Local` and a zone read from a definition have none, so `FromLocation` refuses them: load the zone by its IANA name, or keep the definition you read it from.
 
 ---
 

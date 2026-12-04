@@ -29,11 +29,19 @@ func stateAt(at time.Time) zoneState {
 // inferred. The first observance only fixes the offset in force at from, which
 // is cut to the second.
 //
+// The names "Local", "localtime" and "", which [LoadLocation] refuses, are an
+// error, because a reader can't tell which zone they mean. [time.Local] has
+// the first, and a Location from [ToLocation] the last. Load the zone by its
+// IANA name instead, or pass on the definition it was read from.
+//
 // A reader that has only this definition keeps the last offset after until.
 // Choose a range that covers every time written in the zone.
 func FromLocation(loc *time.Location, from, until time.Time) (*ical.Component, error) {
 	if loc == nil {
 		return nil, errors.New("tzatziki: no location")
+	}
+	if refusedName(loc.String()) {
+		return nil, fmt.Errorf("tzatziki: location %q has no name a TZID can carry", loc)
 	}
 	first := from.In(loc).Truncate(time.Second)
 	if !until.After(first) {

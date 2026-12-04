@@ -52,11 +52,15 @@ func namedLocation(tzid string) *time.Location {
 	return nil
 }
 
-// loadIANA refuses names that time.LoadLocation takes as the machine's zone or
-// UTC: "Local", "", and "localtime", which some Linux zone directories link to
-// /etc/localtime.
+// refusedName reports whether time.LoadLocation takes name as the machine's
+// zone or UTC: "Local", "", and "localtime", which some Linux zone directories
+// link to /etc/localtime.
+func refusedName(name string) bool {
+	return name == "" || name == "Local" || name == "localtime"
+}
+
 func loadIANA(name string) *time.Location {
-	if name == "" || name == "Local" || name == "localtime" {
+	if refusedName(name) {
 		return nil
 	}
 	loc, err := time.LoadLocation(name)
