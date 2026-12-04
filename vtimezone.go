@@ -109,16 +109,3 @@ func observance(at time.Time, offsetFrom int) *ical.Component {
 	component.Props.SetText(ical.PropTimezoneName, name)
 	return component
 }
-
-func offsetProp(name string, seconds int) *ical.Prop {
-	sign := '+'
-	if seconds < 0 {
-		sign, seconds = '-', -seconds
-	}
-	prop := ical.NewProp(name)
-	prop.Value = fmt.Sprintf("%c%02d%02d", sign, seconds/3600, seconds%3600/60)
-	if seconds%60 != 0 {
-		prop.Value += fmt.Sprintf("%02d", seconds%60)
-	}
-	return prop
-}

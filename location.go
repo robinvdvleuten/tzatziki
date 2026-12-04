@@ -5,18 +5,13 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/emersion/go-ical"
 	"github.com/teambition/rrule-go"
 )
-
-// localFormat is a DATE-TIME without a zone, as in a DTSTART.
-const localFormat = "20060102T150405"
 
 // maxZoneSteps bounds each observance in a VTIMEZONE, which may come from
 // strangers. Outlook starts its rules in 1601, which takes at most 200 yearly
@@ -106,27 +101,6 @@ func location(component *ical.Component) (*time.Location, error) {
 		return nil, fmt.Errorf("build definition: %w", err)
 	}
 	return loc, nil
-}
-
-var offsetPattern = regexp.MustCompile(`^([+-])(\d{2})(\d{2})(\d{2})?$`)
-
-func utcOffset(component *ical.Component, name string) (int, error) {
-	prop := component.Props.Get(name)
-	if prop == nil {
-		return 0, fmt.Errorf("definition has no %s", name)
-	}
-	match := offsetPattern.FindStringSubmatch(prop.Value)
-	if match == nil {
-		return 0, fmt.Errorf("read %s: bad offset", name)
-	}
-	hours, _ := strconv.Atoi(match[2])
-	minutes, _ := strconv.Atoi(match[3])
-	seconds, _ := strconv.Atoi(match[4])
-	offset := hours*3600 + minutes*60 + seconds
-	if match[1] == "-" {
-		offset = -offset
-	}
-	return offset, nil
 }
 
 // observanceOnsets returns when an observance starts, as wall clock times
