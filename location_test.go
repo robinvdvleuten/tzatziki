@@ -176,6 +176,7 @@ func TestToLocationRefusesBadDefinitions(t *testing.T) {
 		{"no observances", vtimezone(t, "BEGIN:VTIMEZONE", "TZID:Empty", "END:VTIMEZONE"), "no observances"},
 		{"no offsets", standard("DTSTART:19700101T000000"), "TZOFFSETFROM"},
 		{"bad offset", standard("DTSTART:19700101T000000", "TZOFFSETFROM:+0100", "TZOFFSETTO:soon"), "bad offset"},
+		{"offset past 59 minutes", standard("DTSTART:19700101T000000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+999999"), "bad offset"},
 		{"no start", standard("TZOFFSETFROM:+0100", "TZOFFSETTO:+0100"), "DTSTART"},
 		{"bad start", standard("DTSTART:yesterday", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0100"), "DTSTART"},
 		{"bad RDATE", standard("DTSTART:19700101T000000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0100", "RDATE:soon"), "RDATE"},

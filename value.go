@@ -11,7 +11,7 @@ import (
 // localFormat is a DATE-TIME without a zone, as in a DTSTART.
 const localFormat = "20060102T150405"
 
-var offsetPattern = regexp.MustCompile(`^([+-])(\d{2})(\d{2})(\d{2})?$`)
+var offsetPattern = regexp.MustCompile(`^([+-])([01]\d|2[0-3])([0-5]\d)([0-5]\d)?$`)
 
 // utcOffset reads a UTC-OFFSET property, such as TZOFFSETFROM, in seconds.
 func utcOffset(component *ical.Component, name string) (int, error) {
