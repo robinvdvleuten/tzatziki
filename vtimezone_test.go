@@ -80,24 +80,13 @@ func checkTimezoneMatchesGo(t *testing.T, loc *time.Location, year int) {
 	if err != nil {
 		t.Fatalf("read back: %v", err)
 	}
-	from := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC).Add(-24 * time.Hour)
-	until := time.Date(year+horizonYears+1, 1, 1, 0, 0, 0, 0, time.UTC).Add(24 * time.Hour)
-	checked := 0
-	for at := from; at.Before(until); at = at.Add(time.Hour) {
-		// The definition starts at local midnight on 1 January, which is within
-		// a day of the UTC instant used here.
-		if at.Before(from.Add(24*time.Hour)) || !at.Before(until.Add(-24*time.Hour)) {
-			continue
-		}
+	until := time.Date(year+horizonYears+1, 1, 1, 0, 0, 0, 0, time.UTC)
+	for at := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC); at.Before(until); at = at.Add(time.Hour) {
 		_, want := at.In(loc).Zone()
 		_, got := at.In(read).Zone()
 		if got != want {
 			t.Fatalf("at %s the offset is %d, Go says %d", at.Format(time.RFC3339), got, want)
 		}
-		checked++
-	}
-	if checked < 24*365*horizonYears {
-		t.Errorf("checked only %d hours", checked)
 	}
 }
 

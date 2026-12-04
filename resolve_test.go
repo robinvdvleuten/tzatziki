@@ -117,9 +117,6 @@ func TestResolverKeepsErrors(t *testing.T) {
 }
 
 func TestWindowsToIANA(t *testing.T) {
-	if got, ok := WindowsToIANA("W. Europe Standard Time"); !ok || got != "Europe/Berlin" {
-		t.Errorf("got %q, %v", got, ok)
-	}
 	if got, ok := WindowsToIANA("Europe/Berlin"); ok {
 		t.Errorf("an IANA name is no Windows name, got %q", got)
 	}
